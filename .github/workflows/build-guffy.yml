@@ -1,0 +1,39 @@
+name: Build Guffy firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      language:
+        description: Firmware language
+        default: vi-VN
+      wake_word:
+        description: Wake word model (hiesp / nihaoxiaozhi / disabled)
+        default: hiesp
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Spotpear 1.28 BOX
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          python scripts/build.py spotpear/sp-esp32-s3-1.28-box \
+            --language "${{ inputs.language }}" \
+            --wake-word "${{ inputs.wake_word }}" --zip
+      - name: Collect bins
+        shell: bash
+        run: |
+          mkdir -p out
+          find build releases -name "*.bin" -o -name "*.zip" | while read f; do cp "$f" out/; done
+          ls -la out && sha256sum out/* > out/SHA256SUMS.txt && cat out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guffy-firmware
+          path: out/
